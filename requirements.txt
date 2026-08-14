@@ -4,6 +4,7 @@ datasets
 huggingface_hub
 ipywidgets
 jupyterlab
+peft-doctor[ml]
 peft
 sentencepiece
 torch

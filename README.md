@@ -19,6 +19,33 @@ The notebooks are written as original examples around standard library calls. Th
 | `dataprocess.py` | Dataset preprocessing helper for document-summary pairs. |
 | `requirements.txt` | Core libraries used by the notebooks. |
 
+## Colab With PEFT Doctor
+
+The main notebook is set up so PEFT Doctor runs before the expensive parts of the fine-tuning job.
+
+Open `awais_Llama_2_Summarization_on_xsum_using_Lora (1).ipynb` in Colab, switch to a GPU runtime, then run the notebook from the top. The first cells install PEFT Doctor from PyPI and run:
+
+```bash
+peft-doctor env
+peft-doctor notebook-check "awais_Llama_2_Summarization_on_xsum_using_Lora (1).ipynb"
+peft-doctor estimate --model meta-llama/Llama-2-7b-hf --seq-len 1024 --batch-size 1 --qlora
+```
+
+Before training, the notebook writes a small JSONL probe from the dataset and checks it:
+
+```bash
+peft-doctor dataset-doctor peft_doctor_dataset_probe.jsonl --sequence-length 1024
+peft-doctor check peft_doctor_train_probe.py --model meta-llama/Llama-2-7b-hf --dataset peft_doctor_dataset_probe.jsonl --explain
+```
+
+After training, save the adapter locally and run:
+
+```bash
+peft-doctor inspect-adapter outputs/lora-summarizer/adapter
+```
+
+That gives the Colab run a simple safety loop: check the runtime, check the notebook, estimate memory, inspect the dataset, inspect the training settings, then inspect the adapter before pushing or merging.
+
 ## Setup
 
 Create an environment.
@@ -120,9 +147,13 @@ peftdoctor/
 The goal is a command that gives useful warnings before someone starts a long run:
 
 ```bash
-peftdoctor inspect \
+peft-doctor check \
   --model Qwen/Qwen2.5-0.5B \
-  --dataset train.jsonl
+  --dataset train.jsonl \
+  --batch-size 1 \
+  --sequence-length 2048 \
+  --learning-rate 2e-4 \
+  --explain
 ```
 
 Example output:
