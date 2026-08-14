@@ -4,7 +4,7 @@ This repo is a working notebook collection from practical PEFT, LoRA, QLoRA-styl
 
 It is not meant to become another generic fine-tuning framework. Hugging Face, Transformers, PEFT, Accelerate, and bitsandbytes already do that job well. The useful part here is the field experience: what breaks, what needs checking, how adapters are loaded, how datasets are shaped, how much memory a run can need, and what should be validated before a merge or push.
 
-That experience now feeds into [PEFT Doctor](https://pypi.org/project/peft-doctor/): a small diagnostic tool for fine-tuning workflows.
+That experience with [PEFT Doctor](https://pypi.org/project/peft-doctor/): a small diagnostic tool for fine-tuning workflows.
 
 ## What Is Here
 
@@ -19,7 +19,7 @@ That experience now feeds into [PEFT Doctor](https://pypi.org/project/peft-docto
 
 ## Setup
 
-Create an environment first. Fine-tuning packages move quickly, so keeping this work isolated saves pain later.
+Create an environment.
 
 ```powershell
 python -m venv .venv
@@ -37,7 +37,7 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-If you use Llama 2 or push models to the Hugging Face Hub, set your token in the environment. Do not paste tokens into notebooks.
+If you use Llama 2 or push models to the Hugging Face Hub, set your token in the environment.
 
 ```powershell
 $env:HF_TOKEN = "your_hugging_face_token"
@@ -58,7 +58,7 @@ if hf_token:
     login(token=hf_token)
 ```
 
-## Typical Flow
+## Flow
 
 1. Start with the summarization notebook and confirm the base model loads.
 2. Check the dataset columns and prompt template before tokenizing.
@@ -98,7 +98,7 @@ Summary:
 
 Then it tokenizes the result and packs tokens into fixed-length chunks for causal language modeling.
 
-## How This Maps To PEFT Doctor
+## Working with PEFT Doctor
 
 The notebooks point to the checks that are worth automating:
 
@@ -147,5 +147,3 @@ That is the direction: not another training wrapper, but a doctor that catches t
 Llama 2 is a gated model on Hugging Face, so your account needs access before the notebooks can load `meta-llama/Llama-2-7b-hf`.
 
 GPU memory requirements depend heavily on dtype, quantization, sequence length, batch size, and whether the adapter is being trained, loaded, or merged. Treat the notebooks as reproducible starting points, then adjust them to the machine you are actually using.
-
-Notebook outputs have been cleared and credentials have been removed for publishing. Keep secrets in environment variables or a local `.env` file that is never committed.
