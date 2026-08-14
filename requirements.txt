@@ -1,0 +1,12 @@
+accelerate
+bitsandbytes
+datasets
+huggingface_hub
+ipywidgets
+jupyterlab
+llama-recipes
+peft
+sentencepiece
+torch
+transformers
+tqdm

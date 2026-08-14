@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environments and local secrets
+.venv/
+venv/
+env/
+.env
+.env.*
+*.env
+token*
+secrets.*
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Training output
+wandb/
+runs/
+outputs/
+checkpoints/
+checkpoint-*/
+offload/
+logs/
+
+# Model and adapter artifacts
+*.bin
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+*.onnx
+adapter_model.bin
+adapter_model.safetensors
+pytorch_model*.bin
+model-*.safetensors
+
+# Local data
+data/
+datasets/
+*.jsonl
+*.parquet
+*.arrow
