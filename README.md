@@ -1,184 +1,31 @@
-# Fine Tuning Work
+# Summarization with QLoRA and Llama 2
 
-This repo is a working notebook collection from practical PEFT, LoRA, QLoRA-style, and Llama 2 summarization experiments.
+Does a LoRA adapter change the summary a model writes? Does that change survive a merge? We study these questions separately. The first comparison uses the base model as a control. The second compares generated token IDs before merging and after reloading the saved weights.
 
-It is not meant to become another generic fine-tuning framework. Hugging Face, Transformers, PEFT, Accelerate, and bitsandbytes already do that job well. The useful part here is the field experience: what breaks, what needs checking, how adapters are loaded, how datasets are shaped, how much memory a run can need, and what should be validated before a merge or push.
+These notebooks describe an experimental protocol. We have not established an improvement in summary quality.
 
-That experience connects with [PEFT Doctor](https://pypi.org/project/peft-doctor/): a small diagnostic tool for fine-tuning workflows.
+## Run the experiment
 
-The notebooks are written as original examples around standard library calls. They do not bundle model weights, private datasets, third-party tutorial code, or copied news/article text. External models and datasets still have their own terms, so check those before training or publishing outputs.
+1. Open the [training notebook in Colab](https://colab.research.google.com/github/awais-akhtar/fine-tuning-work/blob/main/awais_Llama_2_Summarization_on_xsum_using_Lora%20%281%29.ipynb) and select a CUDA runtime. Upload [dataprocess.py](dataprocess.py) to the working directory. For local Jupyter, run `python -m pip install -r requirements.txt` followed by `jupyter lab`.
+2. Use an account with access to [Llama 2](https://huggingface.co/meta-llama/Llama-2-7b-hf). Store a read token in Colab Secrets as `HF_TOKEN` and enable notebook access. Locally, supply it through the environment.
+3. Run through the cell that prints packed block counts. [PEFT Doctor](https://pypi.org/project/peft-doctor/) checks the environment, estimates QLoRA memory and scans the training configuration and 64 raw training pairs. Notebook inspection runs when the notebook file is present on disk. A nonzero diagnostic exit stops the cell.
+4. Review the diagnostics. Set `RUN_TRAINING = True` and rerun from the settings cell. The model-loading cell raises an error if training is disabled. Evaluation writes `outputs/lora-summarizer/eval_results.json`. PEFT Doctor inspects the saved adapter in `outputs/lora-summarizer/adapter`.
 
-## What Is Here
+Download the adapter and metrics before disconnecting from Colab. In a new runtime, restore the directory or set `HF_ADAPTER_ID` to its path. No notebook uploads weights to the Hub.
 
-| File | Purpose |
-| --- | --- |
-| `awais_Llama_2_Summarization_on_xsum_using_Lora (1).ipynb` | Main LoRA fine-tuning notebook for summarization-style training. |
-| `awais_Llama_2_fintuned_on_xsum_testing.ipynb` | Loads the base model, adapter, and merged model paths for comparison testing. |
-| `model_merge.ipynb` | Minimal adapter merge flow. |
-| `model_merge_llama_adapter.ipynb` | More detailed merge, push, reload, and test walkthrough. |
-| `dataprocess.py` | Dataset preprocessing helper for document-summary pairs. |
-| `requirements.txt` | Core libraries used by the notebooks. |
+## Experimental design
 
-## Colab With PEFT Doctor
+We use the first 1% of the training and validation splits of [XSum](https://huggingface.co/datasets/EdinburghNLP/xsum). These are ordered subsets, not random samples. To substitute another dataset, set `SUMMARY_DATASET` to a dataset ID with both splits and nonempty `document` and `summary` strings.
 
-The main notebook is set up so PEFT Doctor runs before the expensive parts of the fine-tuning job.
+We concatenate the instruction, document, reference summary and end token for each example. Packing discards the incomplete tail of each preprocessing batch. A 1,024-token block can span documents. Validation loss measures prediction over the entire sequence, including the source text.
 
-Open `awais_Llama_2_Summarization_on_xsum_using_Lora (1).ipynb` in Colab, switch to a GPU runtime, then run the notebook from the top. The first cells install PEFT Doctor from PyPI and run:
+We train rank-16 adapters on the query, key, value and output projections for one epoch. The base weights use 4-bit NF4. On one GPU, four accumulation steps give four blocks per full optimizer update at a learning rate of 0.0001.
 
-```bash
-peft-doctor env
-peft-doctor notebook-check "awais_Llama_2_Summarization_on_xsum_using_Lora (1).ipynb"
-peft-doctor estimate --model meta-llama/Llama-2-7b-hf --seq-len 1024 --batch-size 1 --qlora
-```
+## Comparisons
 
-Before training, the notebook writes a small JSONL probe from the dataset and checks it:
+- [Base versus adapter](awais_Llama_2_fintuned_on_xsum_testing.ipynb): compare greedy summaries of one maintenance report. Set `HF_MERGED_MODEL_ID` to include a third condition.
+- [Clinical triage](model_merge.ipynb) and [billing support](model_merge_llama_adapter.ipynb): each notebook checks the declared base, merges into unquantized weights, reloads the result and reports the first differing token index, starting at zero. Budget memory separately from the 4-bit training estimate.
 
-```bash
-peft-doctor dataset-doctor peft_doctor_dataset_probe.jsonl --sequence-length 1024
-peft-doctor check peft_doctor_train_probe.py --model meta-llama/Llama-2-7b-hf --dataset peft_doctor_dataset_probe.jsonl --explain
-```
+An exact match applies only to that prompt. Rounding can change decoding. For a quality study, evaluate held-out examples against references and review factual errors separately.
 
-After training, save the adapter locally and run:
-
-```bash
-peft-doctor inspect-adapter outputs/lora-summarizer/adapter
-```
-
-That gives the Colab run a simple safety loop: check the runtime, check the notebook, estimate memory, inspect the dataset, inspect the training settings, then inspect the adapter before pushing or merging.
-
-## Setup
-
-Create an environment.
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-```
-
-On macOS or Linux:
-
-```bash
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-```
-
-If you use Llama 2 or push models to the Hugging Face Hub, set your token in the environment.
-
-```powershell
-$env:HF_TOKEN = "your_hugging_face_token"
-```
-
-```bash
-export HF_TOKEN="your_hugging_face_token"
-```
-
-The notebooks use this pattern:
-
-```python
-import os
-from huggingface_hub import login
-
-hf_token = os.getenv("HF_TOKEN")
-if hf_token:
-    login(token=hf_token)
-```
-
-## Flow
-
-1. Start with the summarization notebook and confirm the base model loads.
-2. Check the dataset columns and prompt template before tokenizing.
-3. Train the LoRA adapter.
-4. Load the adapter back on top of the base model and compare output against the base model.
-5. Merge the adapter only after the adapter path, dtype, and device map are clear.
-6. Reload the merged model and run the same prompt again before pushing it anywhere.
-
-The merge notebooks are deliberately small because merge mistakes are usually simple but expensive: wrong base model, wrong adapter, wrong dtype, or pushing before testing.
-
-## Dataset Helper
-
-`dataprocess.py` expects a dataset with a document column and a summary column. By default those columns are named `document` and `summary`.
-
-```python
-from dataprocess import get_preprocessed_dataset
-
-train_dataset = get_preprocessed_dataset(
-    dataset_config="xsum",
-    tokenizer=tokenizer,
-    split="train",
-    document_column="document",
-    summary_column="summary",
-    block_size=2048,
-)
-```
-
-The helper applies this simple prompt:
-
-```text
-Write a short summary of the document below.
-
-Document:
-{document}
-
-Summary:
-{summary}{eos_token}
-```
-
-Then it tokenizes the result and packs tokens into fixed-length chunks for causal language modeling.
-
-## Working with PEFT Doctor
-
-The notebooks point to the checks that are worth automating:
-
-```text
-peftdoctor/
-|-- dataset_doctor.py
-|-- target_module_detector.py
-|-- memory_estimator.py
-|-- training_config_checker.py
-|-- adapter_inspector.py
-|-- merge_validator.py
-`-- benchmark.py
-```
-
-The goal is a command that gives useful warnings before someone starts a long run:
-
-```bash
-peft-doctor check \
-  --model Qwen/Qwen2.5-0.5B \
-  --dataset train.jsonl \
-  --batch-size 1 \
-  --sequence-length 2048 \
-  --learning-rate 2e-4 \
-  --explain
-```
-
-Example output:
-
-```text
-Model family: Qwen2
-Recommended target modules:
-  q_proj
-  k_proj
-  v_proj
-  o_proj
-
-Estimated VRAM:
-  fp16: 5.2 GB
-  4-bit QLoRA: 2.1 GB
-
-Dataset formatting: PASS
-Sequence length risk: LOW
-Learning rate warning: 2e-4 may be high
-```
-
-That is the direction: not another training wrapper, but a doctor that catches the boring mistakes before they waste a GPU session.
-
-## Notes Before Running
-
-Llama 2 is a gated model on Hugging Face, so your account needs access before the notebooks can load `meta-llama/Llama-2-7b-hf`.
-
-GPU memory requirements depend heavily on dtype, quantization, sequence length, batch size, and whether the adapter is being trained, loaded, or merged. Treat the notebooks as reproducible starting points, then adjust them to the machine you are actually using.
+Record model and dataset revisions, package versions, GPU and precision with each run. Clear outputs before committing; ignore rules cannot filter notebook cells. Run offline checks with `python -m unittest`.

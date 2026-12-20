@@ -12,7 +12,23 @@ env/
 .env
 .env.*
 *.env
-token*
+token
+token.txt
+*.pem
+*.key
+.huggingface/
+.cache/
+.ipython/
+.vscode/
+.idea/
+private/
+scratch/
+peft_doctor_*_probe.py
+*.log
+*.csv
+*.gguf
+merged_model/
+adapter/
 secrets.*
 
 # Jupyter

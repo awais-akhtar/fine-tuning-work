@@ -8,5 +8,5 @@ peft-doctor[ml]
 peft
 sentencepiece
 torch
-transformers
+transformers>=4.46,<5
 tqdm

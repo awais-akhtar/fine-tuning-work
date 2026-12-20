@@ -1,6 +1,3 @@
-import datasets
-
-
 DEFAULT_SUMMARY_PROMPT = (
     "Write a short summary of the document below.\n\n"
     "Document:\n{document}\n\n"
@@ -22,6 +19,8 @@ def _require_columns(dataset, expected_columns):
 def _format_summary_batch(batch, *, document_column, summary_column, eos_token, template):
     rows = []
     for document, summary in zip(batch[document_column], batch[summary_column]):
+        if not all(isinstance(value, str) and value.strip() for value in (document, summary)):
+            raise ValueError("Each document and summary must contain nonblank text.")
         rows.append(
             template.format(
                 document=str(document).strip(),
@@ -33,6 +32,8 @@ def _format_summary_batch(batch, *, document_column, summary_column, eos_token, 
 
 
 def _pack_fixed_length(batch, *, block_size):
+    if block_size < 2:
+        raise ValueError("Causal training requires at least two tokens per block.")
     packed = {}
     for name in ("input_ids", "attention_mask"):
         tokens = []
@@ -60,6 +61,8 @@ def get_preprocessed_dataset(
     prompt_template=DEFAULT_SUMMARY_PROMPT,
 ):
     """Build a packed causal-LM dataset from document/summary rows."""
+
+    import datasets
 
     raw_dataset = datasets.load_dataset(dataset_config, split=split)
     _require_columns(raw_dataset, [document_column, summary_column])
